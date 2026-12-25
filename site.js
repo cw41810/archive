@@ -60,21 +60,21 @@ function nav(current, allHref) {
   setTimeout(() => el.classList.add("ready"), 100); // 처음 열릴 때는 움직임 없이
 }
 
-// 메인에서 조금 내리면 작품 목록으로 한 번에 넘어가요. 올라갈 때는 평소처럼 움직여요
-const JUMP_AT = 0.12; // 화면 높이의 12%만큼 내리면 넘어가요 (숫자가 클수록 늦게)
+// 메인에서 조금 내리면 작품 목록으로, 목록 맨 위에서 조금 올리면 메인으로 한 번에 넘어가요
+const JUMP_AT = 0.12; // 화면 높이의 12%만큼 움직이면 넘어가요 (숫자가 클수록 늦게)
 const JUMP_MS = 700;  // 넘어가는 시간 (1000 = 1초)
 
 function jumpToWorks() {
   const hero = $(".hero"), works = $("#works"), root = document.documentElement;
   const touch = matchMedia("(pointer: coarse)").matches, calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let last = scrollY, touched = false, moving = false, lastWheel = 0;
-  const go = () => {
+  const go = (up) => {
     moving = true;
     if (touch) root.style.overflow = "hidden"; // 손가락으로 튕긴 스크롤을 멈춰요
     const from = scrollY, start = performance.now();
     const step = (now) => {
       const t = calm ? 1 : Math.min(Math.max((now - start) / JUMP_MS, 0), 1);
-      const to = works.getBoundingClientRect().top + scrollY;
+      const to = up ? 0 : works.getBoundingClientRect().top + scrollY;
       scrollTo({ top: from + (to - from) * (1 - (1 - t) ** 4), behavior: "instant" });
       if (t < 1) return requestAnimationFrame(step);
       root.style.overflow = "";
@@ -97,16 +97,17 @@ function jumpToWorks() {
   addEventListener("touchmove", (e) => { touched = true; if (moving && e.cancelable) e.preventDefault(); }, { passive: false });
   addEventListener("keydown", () => { touched = true; });
   addEventListener("scroll", () => {
-    const y = scrollY, down = y > last;
+    const y = scrollY, down = y > last, up = y < last;
     last = y;
-    if (moving || !touched || !down) return;
+    if (moving || !touched) return;
     const end = works.getBoundingClientRect().top + y;
     const line = Math.max(hero.offsetHeight - innerHeight, 0) + innerHeight * JUMP_AT;
-    if (y > line && y < end - 1) go();
+    if (down && y > line && y < end - 1) go(false);
+    if (up && y > 0 && y < end - innerHeight * JUMP_AT) go(true);
   }, { passive: true });
 }
 
-// 영상: 처음에는 썸네일과 재생 버튼만 보이고, 누르면 재생바와 자막 없이 재생돼요. 끝나면 썸네일로 돌아와요
+// 영상: 처음에는 썸네일과 재생 버튼만 보이고, 누르면 자동 자막 없이 재생돼요. 끝나면 썸네일로 돌아와요
 const playCover = (w) => `<button class="play" type="button" aria-label="${esc(w.title)} 영상 재생"><img src="${w.thumb}" alt=""></button>`;
 
 function setupPlayer(w) {
@@ -117,7 +118,7 @@ function setupPlayer(w) {
   const reset = () => { media.innerHTML = playCover(w); };
   media.addEventListener("click", (e) => {
     if (!e.target.closest(".play")) return;
-    const opts = new URLSearchParams({ autoplay: 1, controls: 0, rel: 0, iv_load_policy: 3, playsinline: 1, enablejsapi: 1, origin: location.origin });
+    const opts = new URLSearchParams({ autoplay: 1, rel: 0, iv_load_policy: 3, playsinline: 1, enablejsapi: 1, origin: location.origin });
     media.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(w.youtube)}?${opts}" title="${esc(w.title)} 영상" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
     const frame = $("iframe", media);
     frame.focus();
