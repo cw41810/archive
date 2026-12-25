@@ -60,12 +60,59 @@ function nav(current, allHref) {
   setTimeout(() => el.classList.add("ready"), 100); // 처음 열릴 때는 움직임 없이
 }
 
+// 메인에서 조금 내리면 작품 목록으로 한 번에 넘어가요. 올라갈 때는 평소처럼 움직여요
+const JUMP_AT = 0.12; // 화면 높이의 12%만큼 내리면 넘어가요 (숫자가 클수록 늦게)
+const JUMP_MS = 700;  // 넘어가는 시간 (1000 = 1초)
+
+function jumpToWorks() {
+  const hero = $(".hero"), works = $("#works"), root = document.documentElement;
+  const touch = matchMedia("(pointer: coarse)").matches, calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let last = scrollY, touched = false, moving = false, lastWheel = 0;
+  const go = () => {
+    moving = true;
+    if (touch) root.style.overflow = "hidden"; // 손가락으로 튕긴 스크롤을 멈춰요
+    const from = scrollY, start = performance.now();
+    const step = (now) => {
+      const t = calm ? 1 : Math.min(Math.max((now - start) / JUMP_MS, 0), 1);
+      const to = works.getBoundingClientRect().top + scrollY;
+      scrollTo({ top: from + (to - from) * (1 - (1 - t) ** 4), behavior: "instant" });
+      if (t < 1) return requestAnimationFrame(step);
+      root.style.overflow = "";
+      last = scrollY;
+      settle();
+    };
+    requestAnimationFrame(step);
+  };
+  // 트랙패드의 남은 관성이 끝날 때까지 잠깐 기다려요 (길어도 0.6초)
+  const settle = (since = performance.now()) => {
+    const now = performance.now();
+    if (now - lastWheel > 80 || now - since > 600) moving = false;
+    else setTimeout(() => settle(since), 40);
+  };
+  addEventListener("wheel", (e) => {
+    touched = true;
+    lastWheel = performance.now();
+    if (moving && !e.ctrlKey) e.preventDefault();
+  }, { passive: false });
+  addEventListener("touchmove", (e) => { touched = true; if (moving && e.cancelable) e.preventDefault(); }, { passive: false });
+  addEventListener("keydown", () => { touched = true; });
+  addEventListener("scroll", () => {
+    const y = scrollY, down = y > last;
+    last = y;
+    if (moving || !touched || !down) return;
+    const end = works.getBoundingClientRect().top + y;
+    const line = Math.max(hero.offsetHeight - innerHeight, 0) + innerHeight * JUMP_AT;
+    if (y > line && y < end - 1) go();
+  }, { passive: true });
+}
+
 const page = document.body.dataset.page, q = new URLSearchParams(location.search);
 
 if (page === "home") {
   $("#menu").innerHTML = menu("", "#works");
   $("#works").innerHTML = `<div class="wrap">${CATEGORIES.map((c) => group(c)).join("")}${FOOTER}</div>`;
   nav("all", "#works");
+  jumpToWorks();
 }
 
 if (page === "list") {
