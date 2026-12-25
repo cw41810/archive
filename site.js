@@ -106,6 +106,31 @@ function jumpToWorks() {
   }, { passive: true });
 }
 
+// 영상: 처음에는 썸네일과 재생 버튼만 보이고, 누르면 재생바와 자막 없이 재생돼요. 끝나면 썸네일로 돌아와요
+const playCover = (w) => `<button class="play" type="button" aria-label="${esc(w.title)} 영상 재생"><img src="${w.thumb}" alt=""></button>`;
+
+function setupPlayer(w) {
+  const media = $(".media");
+  const api = document.createElement("script");
+  api.src = "https://www.youtube.com/iframe_api";
+  document.head.append(api);
+  const reset = () => { media.innerHTML = playCover(w); };
+  media.addEventListener("click", (e) => {
+    if (!e.target.closest(".play")) return;
+    const opts = new URLSearchParams({ autoplay: 1, controls: 0, rel: 0, iv_load_policy: 3, playsinline: 1, enablejsapi: 1, origin: location.origin });
+    media.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(w.youtube)}?${opts}" title="${esc(w.title)} 영상" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+    const frame = $("iframe", media);
+    frame.focus();
+    if (!window.YT?.Player) return; // 유튜브 도구를 못 불러와도 재생은 돼요
+    const noCaptions = (ev) => { try { ev.target.unloadModule("captions"); } catch {} };
+    new YT.Player(frame, { events: {
+      onReady: noCaptions,
+      onApiChange: noCaptions,
+      onStateChange: (ev) => { if (ev.data === 0) reset(); else if (ev.data === 1) noCaptions(ev); },
+    } });
+  });
+}
+
 const page = document.body.dataset.page, q = new URLSearchParams(location.search);
 
 if (page === "home") {
@@ -135,14 +160,20 @@ if (page === "work") {
       .map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("");
     const ratio = w.wide ? "16 / 9" : "4 / 3";
     const media = w.youtube
-      ? `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(w.youtube)}" title="${esc(w.title)} 영상" allow="fullscreen; picture-in-picture; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`
+      ? playCover(w)
       : `<img src="${w.main || w.thumb}" alt="${esc(w.title)}">`;
     const shots = w.images ? `<div class="shots${w.wide ? " wide" : ""}">${shotBlocks(w.images)}</div>` : "";
     $("#work").innerHTML = `<div class="wrap"><h1 class="tag">${esc(w.title)}</h1><dl>${info}</dl><div class="media" style="aspect-ratio:${ratio}">${media}</div>${shots}</div>`;
     $("#works").innerHTML = `<div class="wrap">${group(cat, w.id)}${FOOTER}</div>`;
     nav(cat.id, "index.html#works");
+    if (w.youtube) setupPlayer(w);
   }
 }
 
 // 목록은 자바스크립트로 그려지니, 주소에 #works가 있으면 그린 다음에 이동해요
 if (location.hash === "#works") $("#works")?.scrollIntoView({ behavior: "instant" });
+
+
+// 우클릭과 이미지 끌어서 저장하기를 막아요 (다시 허용하려면 아래 두 줄을 지우세요)
+addEventListener("contextmenu", (e) => e.preventDefault());
+addEventListener("dragstart", (e) => { if (e.target.closest?.("img, a")) e.preventDefault(); });

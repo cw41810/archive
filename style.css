@@ -70,6 +70,12 @@ dl div { display: flex; }
 dt { flex: 0 0 108px; }
 dd { font-weight: 400; }
 .media { background: #ddd; }
+.play { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: inherit; }
+.play img { width: 100%; height: 100%; object-fit: cover; }
+.play::before { content: ""; position: absolute; left: 50%; top: 50%; width: clamp(56px, 7vw, 96px); aspect-ratio: 1; transform: translate(-50%, -50%); background: var(--neon); transition: scale .2s; }
+.play::after { content: ""; position: absolute; left: 50%; top: 50%; width: clamp(18px, 2.2vw, 30px); aspect-ratio: 5 / 6; transform: translate(-42%, -50%); background: var(--ink); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.play:hover::before { scale: 1.08; }
+.play:focus-visible { outline: 3px solid var(--neon); outline-offset: 3px; }
 .shots { display: grid; gap: var(--gap); margin-top: 40px; }
 .shot-row { display: grid; gap: var(--gap); }
 .shot-row img { aspect-ratio: var(--shot, 4 / 3); }
@@ -119,3 +125,7 @@ dd { font-weight: 400; }
 }
 @media (hover: hover) { .nav .soon small, #menu .soon small { opacity: 0; transition: opacity .2s; } .soon:hover small { opacity: 1 !important; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } html { scroll-behavior: auto; } }
+
+/* 휴대폰에서 이미지를 길게 눌러 저장하는 메뉴를 막아요 */
+img, a { -webkit-touch-callout: none; }
+img { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
